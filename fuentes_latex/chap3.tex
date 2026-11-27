@@ -1,0 +1,332 @@
+\chapter{Fundamentos de Comunicación y Herramientas Gráficas}
+\label{cap:turtlesim}
+
+\section{Turtlesim: El ``Hola Mundo'' de la Robótica}
+
+\textbf{Turtlesim} es un simulador ligero incluido con ROS 2 que representa una tortuga moviéndose sobre un lienzo bidimensional, pensado para enseñar los conceptos fundamentales de ROS 2 (nodos, tópicos, servicios y parámetros) sin necesitar hardware real.
+
+\begin{definicion}[El patrón publicador/suscriptor y DDS]
+    ROS 2 comunica nodos mediante el patrón \textit{publicador/suscriptor}: un nodo publica mensajes en un tópico con nombre sin saber quién los recibe, y otro se suscribe sin saber quién los produjo. Este desacople se implementa mediante \textbf{DDS} (\textit{Data Distribution Service}). Turtlesim es el ejemplo más simple de ese patrón: dos nodos independientes comunicados solo a través de tópicos.
+\end{definicion}
+
+\subsection{Ejecución del Nodo Simulador y Teleoperación}
+
+Turtlesim se compone de dos nodos independientes: el \textbf{simulador} (dibuja la tortuga y calcula su movimiento) y el \textbf{teleoperador} (traduce las teclas de flecha en órdenes de movimiento).
+
+\begin{step}[Instalación del paquete (si es necesario)]
+Si utilizó la instalación \texttt{ros-kilted-desktop} del \refROSInstalacion{}, Turtlesim ya está presente. En caso contrario, puede instalarlo de forma independiente:
+\begin{lstlisting}[language=bash]
+sudo apt update
+sudo apt install ros-kilted-turtlesim
+\end{lstlisting}
+\end{step}
+
+\begin{step}[Lanzar el nodo simulador]
+Abra una terminal, active el entorno de ROS 2 y ejecute el nodo del simulador:
+\begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+ros2 run turtlesim turtlesim_node
+\end{lstlisting}
+La terminal quedará ``ocupada'' mostrando mensajes informativos del nodo, similares a:
+\begin{mdframed}[backgroundcolor=black, hidealllines=true]
+\begin{lstlisting}[basicstyle=\scriptsize\ttfamily\color{white}, backgroundcolor={}, numbers=none, breaklines=true]
+[INFO] [turtlesim]: Starting turtlesim with node name /turtlesim
+[INFO] [turtlesim]: Spawning turtle [turtle1] at x=[5.544445], y=[5.544445], theta=[0.000000]
+\end{lstlisting}
+\end{mdframed}
+Inmediatamente aparecerá una ventana gráfica con fondo azul y una tortuga ubicada en el centro.
+\end{step}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.68\textwidth]{Imagenes/cap3/cap03-turtlesim-ventana-inicial.png}
+    \caption{Ventana gráfica del nodo \texttt{turtlesim\_node} recién iniciado: fondo azul y la tortuga \texttt{turtle1} ubicada en el centro del lienzo.}
+    \label{fig:cap03-turtlesim-ventana-inicial}
+\end{figure}
+
+\begin{step}[Lanzar el nodo de teleoperación]
+Sin cerrar la terminal anterior, abra una segunda terminal, cargue nuevamente el entorno y ejecute el nodo que traduce el teclado en comandos de velocidad:
+\begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+ros2 run turtlesim turtle_teleop_key
+\end{lstlisting}
+Esta terminal mostrará las instrucciones de uso:
+\begin{mdframed}[backgroundcolor=black, hidealllines=true]
+\begin{lstlisting}[basicstyle=\scriptsize\ttfamily\color{white}, backgroundcolor={}, numbers=none, breaklines=true]
+Reading from keyboard
+---------------------
+Use arrow keys to move the turtle.
+Use G|B|V|C|D|E|R|T keys to rotate to absolute orientations. 'F' to cancel a
+    rotation.
+'Q' to quit.
+\end{lstlisting}
+\end{mdframed}
+\end{step}
+
+\begin{definicion}[Foco de teclado]
+    Para que las teclas de flecha muevan la tortuga, la ventana \textbf{activa debe ser la terminal del teleoperador}, no la ventana gráfica del simulador. Haga clic sobre la terminal del \texttt{teleop\_turtle} antes de presionar las flechas.
+\end{definicion}
+
+\begin{example}[Movimiento de la tortuga]
+Con el foco en la terminal del teleoperador, presione las flechas \textbf{↑ ↓ ← →}. Observará en la ventana gráfica que la tortuga avanza, retrocede y gira, dejando un rastro de color a su paso. Cada pulsación de tecla se traduce internamente en un mensaje de velocidad lineal y angular publicado en el tópico \texttt{/turtle1/cmd\_vel}.
+\end{example}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.68\textwidth]{Imagenes/cap3/cap03-turtlesim-rastro.png}
+    \caption{Rastro dibujado por la tortuga tras varios movimientos con las flechas del teclado, mostrando giros y desplazamientos lineales.}
+    \label{fig:cap03-turtlesim-rastro}
+\end{figure}
+
+\begin{step}[Verificar los nodos activos]
+En una tercera terminal (con el entorno activado), liste los nodos en ejecución:
+\begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+ros2 node list
+\end{lstlisting}
+Salida esperada:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    /teleop\_turtle \\
+    /turtlesim
+\end{mdframed}
+Esto confirma que, en efecto, se trata de \textbf{dos procesos independientes} que se comunican mediante el middleware DDS de ROS 2, y no de un único programa monolítico.
+\end{step}
+
+\subsection{Entendiendo la Interfaz de Usuario de Turtlesim}
+
+La ventana de Turtlesim es un plano cartesiano acotado (origen en la esquina inferior izquierda, lienzo de aproximadamente $11 \times 11$ unidades), con la tortuga apareciendo inicialmente en el punto medio $(5.54,\ 5.54)$.
+
+\begin{itemize}
+    \item \textbf{Colisión con los bordes:} si la tortuga se desplaza más allá de los límites del lienzo, el nodo \texttt{turtlesim} imprime una advertencia en su terminal (\textit{``Oh no! I hit the wall!''}) y detiene el avance.
+    \item \textbf{Múltiples tortugas:} es posible añadir una segunda tortuga al lienzo invocando el servicio \texttt{/spawn}:
+    \begin{lstlisting}[language=bash]
+ros2 service call /spawn turtlesim/srv/Spawn "{x: 2, y: 2, theta: 0.2, name: 'turtle2'}"
+    \end{lstlisting}
+    Cada tortuga adicional expone su propio conjunto de tópicos y servicios bajo un espacio de nombres independiente (por ejemplo, \texttt{/turtle2/cmd\_vel}).
+    \item \textbf{Limpieza del lienzo:} el servicio \texttt{/clear} borra el rastro dibujado sin reiniciar la posición de las tortugas:
+    \begin{lstlisting}[language=bash]
+ros2 service call /clear std_srvs/srv/Empty
+    \end{lstlisting}
+\end{itemize}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.68\textwidth]{Imagenes/cap3/cap03-turtlesim-dos-tortugas.png}
+    \caption{Lienzo de Turtlesim con dos tortugas (\texttt{turtle1} y \texttt{turtle2}) tras invocar el servicio \texttt{/spawn}.}
+    \label{fig:cap03-turtlesim-dos-tortugas}
+\end{figure}
+
+\section{Introspección del Sistema con Rqt}
+
+Si Turtlesim muestra el \textit{efecto} de la comunicación entre nodos, \textbf{Rqt} es el conjunto de herramientas gráficas que permite \textit{observar la comunicación misma}: quién publica, quién se suscribe y a qué velocidad.
+
+\begin{step}[Instalación de Rqt y sus complementos]
+Si no quedó instalado con la variante \textit{Desktop}, instálelo manualmente:
+\begin{lstlisting}[language=bash]
+sudo apt update
+sudo apt install ros-kilted-rqt ros-kilted-rqt-common-plugins
+\end{lstlisting}
+\end{step}
+
+\subsection{Visualización de Nodos y Tópicos con rqt\_graph}
+
+Con el simulador y el teleoperador de la sección anterior aún en ejecución, abra una nueva terminal y ejecute:
+\begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+rqt_graph
+\end{lstlisting}
+
+Esto abrirá una ventana que dibuja, de forma dinámica, un \textbf{grafo dirigido} donde:
+\begin{itemize}
+    \item Los \textbf{óvalos} representan nodos (\texttt{/teleop\_turtle}, \texttt{/turtlesim}).
+    \item Los \textbf{rectángulos} representan tópicos (\texttt{/turtle1/cmd\_vel}).
+    \item Las \textbf{flechas} indican la dirección del flujo de datos: del publicador hacia el(los) suscriptor(es).
+\end{itemize}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.68\textwidth]{Imagenes/cap3/cap03-rqt-graph-basico.png}
+    \caption{Grafo de \texttt{rqt\_graph} mostrando el nodo \texttt{/teleop\_turtle} publicando en el tópico \texttt{/turtle1/cmd\_vel}, consumido por el nodo \texttt{/turtlesim}.}
+    \label{fig:cap03-rqt-graph-basico}
+\end{figure}
+
+\begin{definicion}[¿Por qué es útil rqt\_graph?]
+    En sistemas con decenas de nodos, depurar la comunicación leyendo solo texto en consola es difícil. \texttt{rqt\_graph} convierte esa arquitectura invisible en un diagrama visual, ideal para detectar nodos que no se comunican como se espera.
+\end{definicion}
+
+\subsection{Monitoreo de Mensajes y Frecuencias}
+
+Rqt también permite inspeccionar el \textit{contenido} y la \textit{frecuencia} de los mensajes sin necesidad de escribir código.
+\begin{step}[Graficar datos numéricos con rqt\_plot]
+Para visualizar en tiempo real la posición $x$ de la tortuga mientras se mueve:
+\begin{lstlisting}[language=bash]
+ros2 run rqt_plot rqt_plot /turtle1/pose/x
+\end{lstlisting}
+Aparecerá una gráfica cartesiana que se actualiza en vivo a medida que mueve la tortuga con el teleoperador, permitiendo observar tendencias, oscilaciones o saturaciones del valor publicado.
+\end{step}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.68\textwidth]{Imagenes/cap3/cap03-rqt-plot-pose.png}
+    \caption[Gráfica en tiempo real generada por \nolinkurl{rqt_plot} mostrando la variable \nolinkurl{/turtle1/pose/x} mientras la tortuga se desplaza]{Gráfica en tiempo real generada por \texttt{rqt\_plot} mostrando la variable \texttt{/turtle1/pose/x} mientras la tortuga se desplaza.}
+    \label{fig:cap03-rqt-plot-pose}
+\end{figure}
+
+\begin{step}[Medir la frecuencia de publicación]
+Desde la terminal, también es posible medir cuántas veces por segundo se publica un tópico:
+\begin{lstlisting}[language=bash]
+ros2 topic hz /turtle1/pose
+\end{lstlisting}
+Salida esperada (se actualiza continuamente, deténgala con \texttt{Ctrl+C}):
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    average rate: 62.554 \\
+    \ \ \ min: 0.002s max: 0.019s std dev: 0.00432s window: 64
+\end{mdframed}
+Esto confirma que el nodo \texttt{turtlesim} publica la pose de la tortuga a una frecuencia cercana a los 62 Hz.
+\end{step}
+
+\section{Gestión de Tópicos desde la Terminal (CLI)}
+
+En el trabajo cotidiano con robots (por ejemplo, por SSH a una computadora embebida sin entorno gráfico), la línea de comandos es la herramienta principal de diagnóstico. Un \textbf{tópico} es un canal con nombre por el cual los nodos intercambian mensajes de forma asíncrona bajo el patrón publicador/suscriptor.
+
+\subsection{Listado e Información de Tópicos (ros2 topic list/info)}
+
+\begin{step}[Listar todos los tópicos activos]
+Con Turtlesim y el teleoperador en ejecución:
+\begin{lstlisting}[language=bash]
+ros2 topic list
+\end{lstlisting}
+Salida esperada:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    /parameter\_events \\
+    /rosout \\
+    /turtle1/cmd\_vel \\
+    /turtle1/color\_sensor \\
+    /turtle1/pose
+\end{mdframed}
+\end{step}
+
+\begin{step}[Listar tópicos junto con su tipo de mensaje]
+Añadiendo el modificador \texttt{-t}, ROS 2 muestra también el tipo de dato que viaja por cada tópico:
+\begin{lstlisting}[language=bash]
+ros2 topic list -t
+\end{lstlisting}
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    /parameter\_events [rcl\_interfaces/msg/ParameterEvent] \\
+    /rosout [rcl\_interfaces/msg/Log] \\
+    /turtle1/cmd\_vel [geometry\_msgs/msg/Twist] \\
+    /turtle1/color\_sensor [turtlesim/msg/Color] \\
+    /turtle1/pose [turtlesim/msg/Pose]
+\end{mdframed}
+\end{step}
+
+\begin{step}[Inspeccionar un tópico en particular]
+Para conocer el tipo, así como cuántos nodos publican y cuántos se suscriben a un tópico específico:
+\begin{lstlisting}[language=bash]
+ros2 topic info /turtle1/cmd_vel
+\end{lstlisting}
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    Type: geometry\_msgs/msg/Twist \\
+    Publisher count: 1 \\
+    Subscription count: 1
+\end{mdframed}
+\end{step}
+
+\begin{step}[Ver la estructura interna de un mensaje]
+Antes de publicar manualmente un mensaje, es indispensable conocer sus campos. El comando \texttt{ros2 interface show} despliega la definición \texttt{.msg}:
+\begin{lstlisting}[language=bash]
+ros2 interface show geometry_msgs/msg/Twist
+\end{lstlisting}
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    \# This expresses velocity in free space broken into its linear and \\
+    angular parts. \\
+    Vector3 linear \\
+    \ \ \ \ float64 x \\
+    \ \ \ \ float64 y \\
+    \ \ \ \ float64 z \\
+    Vector3 angular \\
+    \ \ \ \ float64 x \\
+    \ \ \ \ float64 y \\
+    \ \ \ \ float64 z
+\end{mdframed}
+\end{step}
+
+\subsection{Suscripción a Datos en Tiempo Real (ros2 topic echo)}
+
+\begin{step}[Escuchar los mensajes publicados]
+Con el teleoperador activo, abra una nueva terminal y ``escuche'' el tópico de velocidad:
+\begin{lstlisting}[language=bash]
+ros2 topic echo /turtle1/cmd_vel
+\end{lstlisting}
+La terminal permanecerá a la espera. Regrese a la ventana del teleoperador y presione una flecha; inmediatamente aparecerá en la terminal del \texttt{echo} el contenido exacto del mensaje enviado:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    linear: \\
+    \ \ x: 2.0 \\
+    \ \ y: 0.0 \\
+    \ \ z: 0.0 \\
+    angular: \\
+    \ \ x: 0.0 \\
+    \ \ y: 0.0 \\
+    \ \ z: 0.0 \\
+    ---
+\end{mdframed}
+Cada vez que se presiona una tecla de movimiento se imprime un nuevo bloque de mensaje, separado por \texttt{---}. Deténgalo con \texttt{Ctrl+C}.
+\end{step}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap3/cap03-topic-echo-cmdvel.png}
+    \caption{Terminal ejecutando \texttt{ros2 topic echo /turtle1/cmd\_vel} junto a la ventana del teleoperador, mostrando la correspondencia entre la tecla presionada y el mensaje \texttt{Twist} recibido.}
+    \label{fig:cap03-topic-echo-cmdvel}
+\end{figure}
+
+\subsection{Publicación de Comandos Manuales (ros2 topic pub)}
+Es posible mover la tortuga \textbf{sin usar el teclado}, publicando directamente en el tópico desde la terminal — útil para probar nodos de forma aislada.
+\begin{step}[Publicación continua a una frecuencia fija]
+Cierre (o deje en pausa) el teleoperador y ejecute:
+\begin{lstlisting}[language=bash]
+ros2 topic pub --rate 1 /turtle1/cmd_vel geometry_msgs/msg/Twist "{linear: {x: 2.0, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 1.8}}"
+\end{lstlisting}
+La terminal mostrará, una vez por segundo, confirmación del mensaje publicado:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    publisher: beginning loop \\
+    publishing \#1: geometry\_msgs.msg.Twist(linear=geometry\_msgs.msg.Vector3\\(x=2.0, y=0.0, z=0.0), angular=geometry\_msgs.msg.Vector3\\(x=0.0, y=0.0, z=1.8))
+\end{mdframed}
+En la ventana gráfica, la tortuga se moverá describiendo un círculo continuo, ya que recibe velocidad lineal y angular constantes.
+\end{step}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{Imagenes/cap3/cap03-topic-pub-circulo.png}
+    \caption{Trayectoria circular dibujada por la tortuga al recibir un mensaje \texttt{Twist} constante mediante \texttt{ros2 topic pub --rate 1}.}
+    \label{fig:cap03-topic-pub-circulo}
+\end{figure}
+
+\begin{step}[Publicación de un único mensaje]
+Si en cambio se desea enviar el comando \textbf{una sola vez} (por ejemplo, un impulso puntual), se usa el modificador \texttt{--once}:
+\begin{lstlisting}[language=bash]
+ros2 topic pub --once /turtle1/cmd_vel geometry_msgs/msg/Twist "{linear: {x: 1.0}}"
+\end{lstlisting}
+\end{step}
+
+\begin{definicion}[--rate vs --once]
+    \texttt{--once} publica el mensaje y termina el programa inmediatamente. \texttt{--rate N} mantiene el proceso vivo, republicando el mismo mensaje \texttt{N} veces por segundo hasta que el usuario presione \texttt{Ctrl+C}. Sin ninguno de los dos modificadores, \texttt{ros2 topic pub} publica a la máxima velocidad posible, lo cual rara vez es deseable.
+\end{definicion}
+
+\section{Resumen del Anexo}
+\begin{itemize}
+    \item \textbf{Turtlesim} permite practicar los conceptos de ROS 2 sin hardware real, mediante los nodos \texttt{turtlesim\_node} y \texttt{turtle\_teleop\_key}.
+    \item \textbf{rqt\_graph} visualiza la arquitectura de comunicación (nodos y tópicos) como un grafo; \textbf{rqt\_plot} grafica valores numéricos en tiempo real.
+    \item Los tópicos se inspeccionan con \texttt{ros2 topic list}, \texttt{ros2 topic info} e \texttt{ros2 interface show}.
+    \item \texttt{ros2 topic echo} permite ``escuchar'' pasivamente un tópico; \texttt{ros2 topic pub} permite publicar manualmente, ya sea una vez (\texttt{--once}) o a una frecuencia fija (\texttt{--rate}).
+\end{itemize}
+
+Estas herramientas se aplicaron sobre software ya compilado. El \refWorkspaces{} da el siguiente paso: crear y compilar código propio dentro de un \textit{workspace}, base sobre la que se construirán el control del UR5e (\refURControl{}) y el nodo de monitoreo de la celda (\refSombraImpl{}).

@@ -1,0 +1,97 @@
+\chapter{Instalación de ROS 2 en Ubuntu 24.04 (Noble Numbat)}
+\label{cap:ros-instalacion}
+
+Este anexo instala \textbf{ROS 2 Kilted Kaiju} con el gestor \texttt{deb} en Ubuntu Linux, la opción recomendada por estabilidad y facilidad de actualización. ROS, publicado en 2007 por Willow Garage, trata un sistema robótico como una red de procesos (nodos) que intercambian mensajes, la idea que atraviesa todo este manual.
+
+\begin{definicion}[¿Por qué ROS 2 y no ROS 1?]
+    \textbf{ROS 2} reconstruye sobre \textbf{DDS} (\textit{Data Distribution Service}) las capacidades que ROS 1 no ofrecía: comunicación en tiempo real con garantías de calidad de servicio, seguridad, soporte multiplataforma (incluidos sistemas embebidos) y, sobre todo, operación sin un nodo maestro central cuya caída detenía toda la red de comunicación. Macenski, Foote, Gerkey, Lalancette y Woodall (2022), en el artículo de referencia sobre el diseño de ROS 2 publicado en \textit{Science Robotics}, documentan estas decisiones de arquitectura y su adopción creciente en robótica industrial y de investigación. Es hoy la base de prácticamente todo desarrollo robótico nuevo, incluido el UR5e (\refURControl{}).
+\end{definicion}
+
+\section{Configuración del Sistema}
+
+Antes de instalar ROS 2, preparamos el entorno de Ubuntu para asegurar compatibilidad con las librerías de comunicación.
+
+\begin{step}[Configuración de Locales]
+Es fundamental contar con un sistema que soporte \texttt{UTF-8}. Ejecutamos los siguientes comandos para configurar el idioma y la codificación:
+\begin{lstlisting}[language=bash]
+# Actualizar e instalar paquete de idiomas
+sudo apt update && sudo apt install locales
+sudo locale-gen en_US en_US.UTF-8
+sudo update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+export LANG=en_US.UTF-8
+
+# Verificar configuracion
+locale
+\end{lstlisting}
+\end{step}
+
+\section{Habilitar Repositorios Requeridos}
+
+Agregamos el repositorio oficial de ROS 2 para que \texttt{apt} localice los paquetes.
+
+\begin{step}[Repositorio Universe y Fuentes de ROS]
+Primero, nos aseguramos de que el repositorio \textit{Universe} de Ubuntu esté activo y descargamos la configuración de fuentes de ROS 2:
+\begin{lstlisting}[language=bash]
+sudo apt install software-properties-common
+sudo add-apt-repository universe
+
+# Descargar e instalar la configuracion automatica de fuentes
+sudo apt update && sudo apt install curl -y
+export ROS_APT_SOURCE_VERSION=$(curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | grep -F "tag_name" | awk -F'"' '{print $4}')
+curl -L -o /tmp/ros2-apt-source.deb "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_SOURCE_VERSION}/ros2-apt-source_${ROS_APT_SOURCE_VERSION}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})_all.deb"
+sudo dpkg -i /tmp/ros2-apt-source.deb
+\end{lstlisting}
+\end{step}
+
+\section{Instalación de Herramientas de Desarrollo (Opcional)}
+Si planeas compilar tus propios paquetes o realizar desarrollo avanzado, se recomienda instalar las herramientas de construcción:
+\begin{lstlisting}[language=bash]
+sudo apt update && sudo apt install ros-dev-tools
+\end{lstlisting}
+
+\section{Instalación de ROS 2}
+
+Usaremos la versión \textbf{Desktop}, que incluye las herramientas gráficas necesarias para la robótica.
+
+\begin{step}[Instalación de Paquetes]
+Actualizamos los índices del repositorio e instalamos la versión completa:
+\begin{lstlisting}[language=bash]
+sudo apt update
+sudo apt upgrade
+# Instalacion Desktop (Recomendada: incluye RViz y demos)
+sudo apt install ros-kilted-desktop
+\end{lstlisting}
+\end{step}
+
+\section{Configuración del Entorno y Pruebas}
+
+Para que la terminal reconozca los comandos de ROS 2, cargamos el archivo de configuración.
+
+\begin{step}[\textit{Sourcing} del entorno]
+Ejecuta el siguiente comando (o añádelo a tu \texttt{.bashrc} para que sea automático):
+\begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+\end{lstlisting}
+\end{step}
+
+\section{Verificación de la Instalación}
+Para confirmar que ROS 2 se instaló correctamente y que los sistemas de comunicación funcionan, realizaremos la prueba del ``Talker-Listener''.
+
+\begin{example}[Prueba de comunicación]
+Abre dos terminales diferentes:
+\begin{itemize}
+    \item \textbf{Terminal 1 (Talker):}
+    \begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+ros2 run demo_nodes_cpp talker
+    \end{lstlisting}
+    \item \textbf{Terminal 2 (Listener):}
+    \begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+ros2 run demo_nodes_py listener
+    \end{lstlisting}
+\end{itemize}
+Si el \textit{listener} recibe los mensajes del \textit{talker}, la instalación ha sido un éxito.
+\end{example}
+
+Con la instalación verificada, falta un paso: como se verá en el \refROSConfig{}, ROS 2 no queda activo automáticamente en cada nueva terminal.

@@ -1,0 +1,136 @@
+\chapter{Diseño de la Celda Robótica en 3DEXPERIENCE}
+\label{cap:catia-celda}
+
+\section{Introducción a la Plataforma 3DEXPERIENCE}
+
+Este anexo introduce la plataforma \textbf{3DEXPERIENCE} de Dassault Systèmes, un entorno colaborativo en la nube que integra diseño CAD (\textbf{CATIA}), simulación cinemática y ergonómica (\textbf{Motion Design}, \textbf{Human Design}), y gestión del ciclo de vida del producto en una única plataforma.
+
+En la industria, el ciclo de vida de una celda robótica rara vez comienza escribiendo código: comienza diseñando físicamente el espacio de trabajo y validando ese diseño en simulación, antes de programar el robot. Este anexo documenta el primer eslabón de esa secuencia para la celda del UR5e, cuyo modelo es la base de los capítulos de validación cinemática (\refDelmia{}) y ergonómica (\refDelmiaHuman{}).
+
+\begin{definicion}[3DEXPERIENCE]
+    3DEXPERIENCE es una plataforma web colaborativa donde diseño, simulación y validación de un producto conviven en un mismo modelo de datos, accesible desde el navegador. A diferencia de un CAD tradicional instalado en el equipo, el trabajo se organiza en \textbf{colecciones} (\textit{collaborative spaces}) y cada pieza o ensamble queda versionada automáticamente.
+\end{definicion}
+
+A diferencia del flujo por terminal de los anexos de ROS 2, aquí la interacción es gráfica: menús, el \textbf{compás} (\textit{compass}) y árboles de especificaciones. Las instrucciones de este anexo se centran en \textbf{qué} clic dar y \textbf{qué} observar en pantalla.
+
+\subsection{Roles y Apps: la unidad básica de trabajo}
+
+\begin{definicion}[Rol y App]
+    Un \textbf{Rol} agrupa \textbf{Apps} orientadas a una disciplina: \textit{Mechanical Designer} agrupa apps de modelado, mientras que Motion Design y Human Design (usadas en el \refDelmia{} y el \refDelmiaHuman{}) agrupan cinemática y ergonomía. Cambiar de rol no cambia de plataforma ni de datos, solo qué herramientas están disponibles.
+\end{definicion}
+
+\begin{step}[Acceso a la plataforma]
+Ingrese a la plataforma 3DEXPERIENCE con las credenciales proporcionadas por la universidad (licencia académica) desde su navegador. Al iniciar sesión, se presenta el \textbf{3D Dashboard}, punto de partida para crear o abrir contenido.
+\end{step}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap6/cap06-dashboard-inicial.png}
+    \caption{Pantalla del 3D Dashboard de 3DEXPERIENCE tras iniciar sesión, mostrando los widgets de acceso rápido a roles y contenido reciente.}
+    \label{fig:cap06-dashboard-inicial}
+\end{figure}
+
+\begin{step}[Localizar las apps de modelado por búsqueda directa]
+El panel lateral \textbf{Mis funciones} (visible en la pestaña \textbf{ME}) solo lista los roles que ya se usaron o se fijaron como favoritos; \textbf{no} es el catálogo completo de su licencia. Con una licencia académica es normal que un rol como \textit{Mechanical Designer} no aparezca ahí, y que en su lugar se vean roles distintos (por ejemplo, \textit{Systems Engineer for Education}). La forma más confiable de llegar a una app puntual es \textbf{buscarla por su nombre}: escriba \texttt{Sketch} o \texttt{Part Design} en la barra de búsqueda superior (\textit{Buscar}) y ábrala directamente desde los resultados.
+\end{step}
+
+\begin{step}[Alternativa: explorar el Compass completo]
+Si la búsqueda no muestra resultados, haga clic en el ícono redondo con el logo en espiral, ubicado junto al texto \textbf{3DEXPERIENCE\,|\,3DDashboard} en la esquina superior izquierda (este es el \textbf{Compass} real de la plataforma, distinto del panel lateral \textit{Mis funciones}). Desde ahí se explora \textbf{todo} el catálogo de roles incluido en la licencia, agrupado por categoría, y puede fijarse a favoritos el que se necesite.
+\end{step}
+
+\begin{definicion}[Los nombres de rol varían según el tipo de licencia]
+    3DEXPERIENCE empaqueta las mismas apps bajo distintos nombres de \textbf{rol} según la licencia: comercial puede ofrecer \textit{Mechanical Designer}, académica puede llamarlo \textit{Part Designer} o \textit{3D Creator}. Por eso los pasos se identifican por el \textbf{nombre de la app}, no por el rol.
+\end{definicion}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap6/cap06-busqueda-app.PNG}
+    \caption{Resultado de la búsqueda de \texttt{Part Design} en la barra superior de 3DEXPERIENCE, mostrando la app lista para abrirse sin depender de que el rol esté fijado en Mis funciones.}
+    \label{fig:cap06-busqueda-app}
+\end{figure}
+
+\section{Creación del Proyecto: la Celda del UR5e}
+
+El objetivo de este anexo es modelar, en CATIA (dentro de 3DEXPERIENCE), los elementos físicos de la celda de trabajo del UR5e: la mesa o base de montaje, un soporte para el robot, y uno o más objetos que el brazo manipulará en el \refDelmia{}. Este mismo \textit{Physical Product}, sin exportarlo, será abierto más adelante directamente con las apps de simulación cinemática y ergonómica.
+
+\begin{step}[Crear un nuevo Physical Product]
+Desde el compás, seleccione \textbf{New Physical Product}. Asigne un nombre representativo, por ejemplo \texttt{Celda\_UR5e}, y confirme. Esto crea el nodo raíz del ensamble donde se organizarán todas las piezas de la celda.
+\end{step}
+
+\begin{definicion}[Physical Product]
+    Un \textit{Physical Product} es el objeto raíz que representa un producto completo (la celda robótica) y contiene, en árbol jerárquico, sus piezas y subensambles. Equivale a un archivo de ensamble (\texttt{.CATProduct}) de CATIA de escritorio, pero versionado en la nube.
+\end{definicion}
+
+\subsection{Modelado de la Base de Montaje con Part Design}
+
+\begin{step}[Crear una nueva pieza]
+Dentro del \textit{Physical Product}, haga clic derecho sobre el nodo raíz y seleccione \textbf{New Part}. Nómbrela \texttt{Base\_Mesa}. La app \textbf{Part Design} se abrirá automáticamente sobre esta pieza.
+\end{step}
+
+\begin{step}[Boceto de la base]
+Seleccione el plano \texttt{XY} y haga clic en \textbf{Sketch}. Dibuje un rectángulo que represente las dimensiones de la mesa de trabajo (por ejemplo, 800~mm $\times$ 600~mm) usando la herramienta \textit{Rectangle}, y acote los lados con \textit{Constraint}. Cierre el boceto (\textit{Close Sketch}).
+\end{step}
+
+\begin{step}[Extrusión (Pad)]
+Con el boceto seleccionado, aplique \textbf{Pad} (extrusión) indicando un espesor de mesa razonable (por ejemplo, 30~mm). Confirme para generar el sólido.
+\end{step}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap6/cap06-part-design-base.PNG}
+    \caption{Árbol de especificaciones y vista 3D de la pieza \texttt{Base\_Mesa} tras aplicar el boceto y la extrusión (\texttt{Pad}) en Part Design.}
+    \label{fig:cap06-part-design-base}
+\end{figure}
+
+\begin{definicion}[Árbol de especificaciones]
+    El árbol de especificaciones registra en orden cada operación de modelado, igual que el historial de \texttt{colcon build} rastrea qué se compiló, y permite editar cualquier paso anterior sin rehacer la pieza completa.
+\end{definicion}
+
+\begin{step}[Modelar el soporte del robot]
+Repita el procedimiento anterior para crear una segunda pieza, \texttt{Soporte\_UR5e}: un boceto circular o cuadrado (según la brida de montaje del UR5e) extruido a la altura deseada, que se ubicará sobre la mesa para elevar la base del robot.
+\end{step}
+
+\subsection{Ensamble de la Celda con Assembly Design}
+
+\begin{step}[Posicionar las piezas con restricciones]
+Vuelva al nivel del \textit{Physical Product} y abra la app \textbf{Assembly Design}. Inserte \texttt{Base\_Mesa} y \texttt{Soporte\_UR5e} si aún no están posicionadas, y aplique restricciones de ensamble (\textit{Coincidence}, \textit{Contact}, \textit{Offset}) para fijar el soporte centrado sobre la mesa.
+\end{step}
+
+\begin{definicion}[Restricciones de ensamble]
+    Las restricciones (\textit{constraints}) son relaciones geométricas que posicionan las piezas de forma paramétrica: si se modifica una pieza, el ensamble se actualiza automáticamente en vez de requerir reposicionar cada componente.
+\end{definicion}
+
+\begin{step}[Agregar un objeto de manipulación]
+Modele una pieza adicional simple (por ejemplo, un cubo de 50~mm de lado llamado \texttt{Pieza\_Manipular}) que representará el objeto que el UR5e tomará y moverá en los ejercicios del \refDelmia{}. Colóquela sobre la mesa, dentro del área de alcance estimada del brazo.
+\end{step}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap6/cap06-celda-ensamblada.PNG}
+    \caption{Celda robótica completa ensamblada en 3DEXPERIENCE: mesa, soporte del robot y objeto de manipulación posicionados con restricciones de ensamble.}
+    \label{fig:cap06-celda-ensamblada}
+\end{figure}
+
+\section{Preparación de la Geometría para Simulación}
+
+\begin{step}[Verificar la escala y el sistema de unidades]
+Antes de exportar, confirme que las unidades del proyecto sean milímetros o metros de forma consistente con el URDF del UR5e usado en el \refURControl{} (ROS 2 trabaja internamente en metros). Revíselo en \textbf{Preferences} $\rightarrow$ \textit{General} $\rightarrow$ \textit{Units}.
+\end{step}
+
+\begin{step}[Exportar la geometría a un formato neutro]
+Seleccione el \textit{Physical Product} completo y utilice la opción \textbf{Save As} / \textit{Export} hacia un formato neutro como \texttt{STEP} (\texttt{.stp}) o \texttt{STL}, según si el siguiente destino requiere geometría paramétrica (STEP) o solo la malla de superficie (STL).
+\end{step}
+
+\begin{definicion}[¿Por qué exportar a un formato neutro?]
+    STEP y STL son formatos de intercambio independientes del fabricante, ampliamente soportados: permiten que una geometría diseñada en CATIA sea consumida por otro software (por ejemplo, un visor URDF de ROS 2) sin depender de 3DEXPERIENCE. Dentro de la propia plataforma, en cambio, el mismo \textit{Physical Product} puede abrirse directamente con otra app sin necesidad de exportar nada, como se hace en el \refDelmia{}.
+\end{definicion}
+
+\section{Resumen del Anexo}
+\begin{itemize}
+    \item \textbf{3DEXPERIENCE} organiza el trabajo en \textbf{Roles} (conjuntos de Apps por disciplina) sobre un mismo modelo de datos en la nube, versionado automáticamente.
+    \item Un \textbf{Physical Product} es el nodo raíz que contiene el árbol de piezas y subensambles de la celda robótica.
+    \item \textbf{Part Design} modela piezas individuales mediante bocetos (\textit{Sketch}) y operaciones paramétricas (\textit{Pad}, patrones); \textbf{Assembly Design} las posiciona mediante restricciones geométricas.
+    \item La celda de la mesa, el soporte del UR5e y el objeto de manipulación construidos aquí son la entrada geométrica de las apps de simulación cinemática y ergonómica del \refDelmia{} y el \refDelmiaHuman{}, abiertas directamente sobre este mismo \textit{Physical Product}.
+\end{itemize}
+
+Con la celda ya modelada, el \refDelmia{} da vida a ese modelo estático: sobre este mismo ensamble se definen las juntas de un mecanismo y se simula su movimiento con Motion Design, antes de evaluar la coexistencia con un operario humano en el \refDelmiaHuman{}.

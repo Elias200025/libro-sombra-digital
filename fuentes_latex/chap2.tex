@@ -1,0 +1,79 @@
+\chapter{Instalación y Configuración del Entorno}
+\label{cap:ros-config}
+
+\section{¿Por qué es necesario configurar el entorno?}
+
+ROS 2 se instala como un conjunto autocontenido bajo \texttt{/opt/ros/}, para permitir que varias versiones coexistan en la misma máquina. Por eso, cada distribución debe ``activarse'' explícitamente para la terminal actual, proceso conocido como \textit{Sourcing}: sin él, comandos como \texttt{ros2} devuelven \textit{``command not found''}. Es el mismo principio de aislamiento que más adelante permitirá tener un \textit{workspace} propio (\refWorkspaces{}) superpuesto a la instalación base.
+
+\section{Paso 1: Activación manual (Sourcing)}
+
+Cada nueva terminal de Ubuntu en WSL2 requiere cargar las variables de entorno de \textbf{Kilted Kaiju}.
+
+\begin{step}[Carga inicial]
+    Ejecute el comando base para activar ROS 2:
+    \begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+    \end{lstlisting}
+\end{step}
+
+\section{Paso 2: Automatización para el usuario}
+
+Para no repetir el comando anterior en cada terminal, modificamos \texttt{.bashrc}, el script que Ubuntu ejecuta automáticamente al iniciar.
+
+\begin{step}[Configuración permanente]
+    Utilizaremos el comando \texttt{echo} para añadir la configuración al final del archivo de inicio:
+    \begin{lstlisting}[language=bash]
+echo "source /opt/ros/kilted/setup.bash" >> ~/.bashrc
+    \end{lstlisting}
+    Ahora, cierre su terminal y ábrala de nuevo. ROS 2 debería estar activo por defecto.
+\end{step}
+
+\section{Paso 3: Verificación del éxito}
+
+ROS 2 guarda información en variables de entorno; las consultamos para confirmar que funcionó.
+
+\begin{example}[Inspección de variables]
+    Utilizaremos el comando \texttt{printenv} (imprimir entorno) y filtraremos los resultados que contengan la palabra ``ROS'':
+    \begin{lstlisting}[language=bash]
+printenv | grep -i ROS
+    \end{lstlisting}
+
+    \textbf{Resultado esperado en la terminal:}
+    Si la configuración es correcta, su pantalla debería mostrar algo muy similar a esto:
+    \begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+        \small\ttfamily
+        ROS\_VERSION=2 \\
+        ROS\_PYTHON\_VERSION=3 \\
+        ROS\_DISTRO=kilted \\
+        \dots
+    \end{mdframed}
+\end{example}
+
+
+
+\section{Paso 4: Identificadores de Dominio (Trabajo en Clase)}
+
+En los laboratorios, muchos estudiantes comparten la misma red WiFi, y por defecto ROS 2 intenta comunicarse con todos los robots que detecte en ella.
+
+\begin{definicion}[ROS\_DOMAIN\_ID]
+    Para evitar que usted controle el robot de su compañero por accidente, debe asignar un número de identificación único a su ``grupo'' de trabajo (un entero entre 0 y 101).
+\end{definicion}
+
+\begin{step}[Asignación de ID]
+    Elija un número (ejemplo: 42) y ejecute:
+    \begin{lstlisting}[language=bash]
+echo "export ROS_DOMAIN_ID=42" >> ~/.bashrc
+source ~/.bashrc
+    \end{lstlisting}
+\end{step}
+
+
+\section{Resumen del Anexo}
+\begin{itemize}
+    \item El \textit{Sourcing} es obligatorio para usar ROS 2.
+    \item El archivo \textbf{.bashrc} nos permite automatizar tareas de inicio.
+    \item \textbf{printenv} es nuestra herramienta de diagnóstico principal.
+    \item El \textbf{Domain ID} es nuestro ``canal'' privado de comunicación en redes compartidas.
+\end{itemize}
+
+Con el entorno activo y aislado por dominio, el sistema está listo para que dos o más nodos se comuniquen sin ambigüedad. El \refTurtlesim{} pone esa comunicación en práctica con un simulador ligero (Turtlesim), con los mismos conceptos que gobernarán al UR5e a partir del \refURControl{}.

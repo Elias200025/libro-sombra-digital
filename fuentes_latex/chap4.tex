@@ -1,0 +1,461 @@
+\chapter{Arquitectura de Desarrollo: Workspaces y Paquetes}
+\label{cap:workspaces}
+
+\section{Estructura de un Workspace de ROS 2}
+
+Hasta ahora usamos software \textbf{ya compilado} (la instalación \textit{Desktop} del \refROSInstalacion{}). Este anexo marca el paso a desarrollador de paquetes propios: \texttt{colcon}, \textit{workspaces} y \textit{launch files}, la base sobre la cual, en el \refURControl{}, se escribirá el primer nodo que mueve un robot real.
+
+\begin{definicion}[\textit{Workspace}]
+    Un \textit{workspace} es, sencillamente, un directorio en el sistema de archivos que contiene paquetes de ROS 2 (propios o de terceros) organizados de una manera estándar, de forma que la herramienta \texttt{colcon} pueda encontrarlos y compilarlos automáticamente.
+\end{definicion}
+
+\subsection{Creación del Espacio de Trabajo (Overlay)}
+
+\begin{step}[Instalar herramientas de compilación y dependencias]
+Si no instaló \texttt{ros-dev-tools} en el \refROSInstalacion{}, hágalo ahora, junto con \texttt{rosdep}:
+\begin{lstlisting}[language=bash]
+sudo apt update
+sudo apt install python3-colcon-common-extensions python3-rosdep
+\end{lstlisting}
+\end{step}
+
+\begin{step}[Crear la carpeta del \textit{workspace}]
+Por convención, el código fuente de un \textit{workspace} vive \textbf{siempre} dentro de una subcarpeta llamada \texttt{src}:
+\begin{lstlisting}[language=bash]
+mkdir -p ~/ros2_ws/src
+cd ~/ros2_ws
+\end{lstlisting}
+\end{step}
+
+\begin{step}[Obtener un paquete de ejemplo]
+Para practicar la compilación, clonaremos el repositorio oficial \texttt{ros\_tutorials}, que contiene el código fuente de Turtlesim, dentro de la carpeta \texttt{src}:
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws/src
+git clone https://github.com/ros/ros_tutorials.git -b kilted
+\end{lstlisting}
+\end{step}
+
+\begin{definicion}[Rama del repositorio]
+    \texttt{-b kilted} indica a Git la rama compatible con \textbf{Kilted Kaiju}. Si obtiene \textit{``Remote branch kilted not found''}, use la rama soportada más reciente en GitHub (por ejemplo \texttt{rolling} o \texttt{jazzy}); el código sigue siendo compatible.
+\end{definicion}
+
+\begin{step}[Resolver dependencias con rosdep]
+Antes de compilar, verificamos que todas las dependencias del sistema necesarias por los paquetes descargados estén instaladas:
+\begin{lstlisting}[language=bash]
+sudo rosdep init   # solo la primera vez que se usa rosdep en el sistema
+rosdep update
+cd ~/ros2_ws
+rosdep install -i --from-path src --rosdistro kilted -y
+\end{lstlisting}
+Salida esperada si todo estaba correctamente instalado:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    \#All required rosdeps installed successfully
+\end{mdframed}
+\end{step}
+
+\begin{step}[Compilar el \textit{workspace}]
+Desde la \textbf{raíz} del \textit{workspace} (nunca desde dentro de \texttt{src}), invoque a \texttt{colcon}:
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws
+colcon build
+\end{lstlisting}
+Salida esperada:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    Starting >>> turtlesim \\
+    Finished <<< turtlesim [8.12s] \\
+    \ \ \ \ \
+    Summary: 1 package finished [8.45s]
+\end{mdframed}
+\end{step}
+
+\begin{step}[Activar (\textit{source}) el nuevo \textit{workspace}]
+La compilación genera una nueva carpeta \texttt{install} con su propio script de entorno. Debemos cargarlo \textbf{después} de haber cargado el entorno base de ROS 2:
+\begin{lstlisting}[language=bash]
+source /opt/ros/kilted/setup.bash
+cd ~/ros2_ws
+source install/local_setup.bash
+\end{lstlisting}
+\end{step}
+
+\begin{example}[Verificación del \textit{overlay}]
+Ejecute la versión de Turtlesim que \textbf{usted mismo} acaba de compilar (y no la del sistema):
+\begin{lstlisting}[language=bash]
+ros2 run turtlesim turtlesim_node
+\end{lstlisting}
+Si la ventana del simulador aparece con normalidad, el \textit{overlay} quedó correctamente configurado sobre el \textit{underlay} del sistema.
+\end{example}
+
+\subsection{Organización de Directorios: src, build, e install}
+
+Al finalizar una compilación exitosa, el \textit{workspace} queda organizado en cuatro carpetas con responsabilidades muy claras:
+
+\begin{itemize}
+    \item \texttt{src/}: contiene el \textbf{código fuente} de los paquetes (el único directorio que el desarrollador edita y versiona con Git).
+    \item \texttt{build/}: archivos intermedios generados durante la compilación (CMake, objetos, etc.). Puede borrarse por completo sin perder trabajo; se regenera con \texttt{colcon build}.
+    \item \texttt{install/}: contiene los binarios, scripts y archivos ya compilados/instalados, listos para ejecutarse, junto con los scripts \texttt{setup.bash} que configuran las variables de entorno del \textit{workspace}.
+    \item \texttt{log/}: registro detallado de cada compilación, útil para depurar errores de \texttt{colcon build}.
+\end{itemize}
+
+\begin{definicion}[Underlay y Overlay]
+    Se conoce como \textit{underlay} al entorno base que se activa con \texttt{source /opt/ros/kilted/setup.bash}, y como \textit{overlay} a cualquier \textit{workspace} propio activado \textit{después} del \textit{underlay}. ROS 2 combina ambos, dando prioridad a los paquetes del \textit{overlay} cuando existen coincidencias de nombre. Esto permite desarrollar y probar versiones modificadas de paquetes existentes sin alterar la instalación del sistema.
+\end{definicion}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap4/cap04-workspace-arbol.png}
+    \caption{Árbol de directorios de \texttt{\textasciitilde/ros2\_ws} tras ejecutar \texttt{colcon build}, mostrando las carpetas \texttt{src}, \texttt{build}, \texttt{install} y \texttt{log}.}
+    \label{fig:cap04-workspace-arbol}
+\end{figure}
+
+\section{Gestión de Paquetes y Compilación}
+
+Un \textbf{paquete} es la unidad mínima de organización de software en ROS 2: agrupa nodos, archivos de lanzamiento, mensajes y configuración de una misma funcionalidad.
+
+\subsection{Creación de Paquetes en Python y C++}
+
+ROS 2 soporta dos \textit{build types}: \texttt{ament\_python} para Python, y \texttt{ament\_cmake} para C++ (o mixtos).
+
+\begin{step}[Crear un paquete en Python]
+Sitúese dentro de la carpeta \texttt{src} de su \textit{workspace} y utilice la herramienta \texttt{ros2 pkg create}:
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws/src
+ros2 pkg create --build-type ament_python --license Apache-2.0 my_py_pkg
+\end{lstlisting}
+Salida esperada (resumida):
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    going to create a new package \\
+    package name: my\_py\_pkg \\
+    destination directory: /home/usuario/ros2\_ws/src \\
+    package format: 3 \\
+    version: 0.0.0 \\
+    description: TODO: Package description \\
+    maintainer: ['usuario <usuario@todo.todo>'] \\
+    licenses: ['Apache-2.0'] \\
+    build type: ament\_python \\
+    dependencies: [] \\
+    creating folder ./my\_py\_pkg \\
+    creating ./my\_py\_pkg/package.xml \\
+    creating source folder \\
+    creating folder ./my\_py\_pkg/my\_py\_pkg \\
+    creating ./my\_py\_pkg/setup.py \\
+    creating ./my\_py\_pkg/setup.cfg \\
+    creating folder ./my\_py\_pkg/resource \\
+    creating ./my\_py\_pkg/resource/my\_py\_pkg \\
+    creating ./my\_py\_pkg/my\_py\_pkg/\_\_init\_\_.py \\
+    creating folder ./my\_py\_pkg/test \\
+    creating ./my\_py\_pkg/test/test\_copyright.py \\
+    creating ./my\_py\_pkg/test/test\_flake8.py \\
+    creating ./my\_py\_pkg/test/test\_pep257.py
+\end{mdframed}
+\end{step}
+
+\begin{step}[Crear un paquete en C++]
+De manera análoga, para un paquete en C++ se utiliza el tipo de compilación \texttt{ament\_cmake}:
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws/src
+ros2 pkg create --build-type ament_cmake --license Apache-2.0 my_cpp_pkg
+\end{lstlisting}
+Este paquete generará, en cambio, un archivo \texttt{CMakeLists.txt} y carpetas \texttt{include/} y \texttt{src/} típicas de un proyecto de C++.
+\end{step}
+
+\begin{definicion}[package.xml]
+    Todo paquete de ROS 2 (sin importar el lenguaje) debe incluir un archivo \texttt{package.xml} en su raíz. Este archivo declara el nombre, la versión, el mantenedor, la licencia y, muy importante, las \textbf{dependencias} de compilación y ejecución del paquete, que son leídas por \texttt{rosdep} y por \texttt{colcon}.
+\end{definicion}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap4/cap04-pkg-create-arbol.png}
+    \caption{Estructura de carpetas generada por \texttt{ros2 pkg create} para un paquete Python (\texttt{my\_py\_pkg}), vista con el explorador de archivos o \texttt{tree}.}
+    \label{fig:cap04-pkg-create-arbol}
+\end{figure}
+
+\subsection{Uso de la Herramienta colcon build}
+
+\begin{step}[Compilar un único paquete]
+Cuando el \textit{workspace} crece y contiene muchos paquetes, recompilar todo cada vez es ineficiente. El modificador \texttt{--packages-}\allowbreak\texttt{select} permite compilar solo el paquete indicado:
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws
+colcon build --packages-select my_py_pkg
+\end{lstlisting}
+\end{step}
+
+\begin{step}[Compilar con símbolos de depuración (C++)]
+Para paquetes en C++ que se depurarán con herramientas como \texttt{gdb}, es recomendable compilar en modo \textit{Debug}:
+\begin{lstlisting}[language=bash]
+colcon build --packages-select my_cpp_pkg --cmake-args -DCMAKE_BUILD_TYPE=Debug
+\end{lstlisting}
+\end{step}
+
+\begin{definicion}[Symlink install]
+    Durante el desarrollo activo de nodos en Python, es muy conveniente compilar con el modificador \texttt{--symlink-install}. En vez de \textbf{copiar} los archivos \texttt{.py} a la carpeta \texttt{install}, colcon crea \textbf{enlaces simbólicos}, de modo que los cambios guardados en \texttt{src} se reflejan de inmediato al ejecutar el nodo, sin necesidad de recompilar:
+    \begin{lstlisting}[language=bash]
+colcon build --symlink-install
+    \end{lstlisting}
+\end{definicion}
+
+\subsection{Sourcing del Workspace Local}
+
+\begin{step}[Activar el entorno tras cada compilación]
+Cada vez que se compilan paquetes nuevos (o se modifica \texttt{package.xml}), es necesario volver a cargar el entorno del \textit{workspace} en \textbf{cada terminal} donde se vaya a usar:
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws
+source install/local_setup.bash
+\end{lstlisting}
+\end{step}
+
+\begin{example}[Ejecutar un nodo del paquete recién creado]
+Aunque el paquete \texttt{my\_py\_pkg} aún no contiene nodos ejecutables (los agregaremos en el \refURControl{}), puede confirmar que ROS 2 ya lo reconoce con:
+\begin{lstlisting}[language=bash]
+ros2 pkg list | grep my_py_pkg
+\end{lstlisting}
+Salida esperada:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    my\_py\_pkg
+\end{mdframed}
+\end{example}
+
+\begin{definicion}[source install/setup.bash vs local\_setup.bash]
+    \texttt{install/setup.bash} carga tanto el \textit{workspace} actual \textbf{como} su \textit{underlay} (equivalente a haber hecho \texttt{source} del \texttt{/opt/ros/kilted/setup.bash} primero). \texttt{install/local\_setup.bash} carga \textbf{únicamente} el \textit{workspace} actual, asumiendo que el \textit{underlay} ya fue activado por separado. En la práctica, para evitar errores, muchos desarrolladores automatizan ambos pasos en su \texttt{.bashrc}.
+\end{definicion}
+
+\section{Automatización con Launch Files}
+
+A medida que un sistema robótico crece, abrir una terminal por nodo se vuelve inviable. Los \textbf{archivos de lanzamiento} (\textit{launch files}) resuelven esto describiendo, en un único script de Python, \textbf{qué} nodos ejecutar y \textbf{con qué configuración}.
+
+\begin{step}[Crear un paquete dedicado a los archivos de lanzamiento]
+Por convención, es habitual concentrar los \textit{launch files} en un paquete propio:
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws/src
+ros2 pkg create --build-type ament_python launch_tutorial
+cd launch_tutorial
+mkdir launch
+\end{lstlisting}
+\end{step}
+
+\begin{step}[Escribir un primer \textit{launch file}: dos tortugas]
+Cree el archivo \nolinkurl{launch/turtlesim_mimic_launch.py} con el siguiente contenido, que lanza \textbf{dos} instancias de Turtlesim en espacios de nombres distintos:
+\begin{lstlisting}[language=Python]
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+def generate_launch_description():
+    return LaunchDescription([
+        Node(
+            package='turtlesim',
+            namespace='turtlesim1',
+            executable='turtlesim_node',
+            name='sim'
+        ),
+        Node(
+            package='turtlesim',
+            namespace='turtlesim2',
+            executable='turtlesim_node',
+            name='sim'
+        ),
+        Node(
+            package='turtlesim',
+            executable='mimic',
+            name='mimic',
+            remappings=[
+                ('/input/pose',
+                 '/turtlesim1/turtle1/pose'),
+                ('/output/cmd_vel',
+                 '/turtlesim2/turtle1/cmd_vel'),
+            ]
+        )
+    ])
+\end{lstlisting}
+\end{step}
+
+\begin{definicion}[¿Qué hace este archivo?]
+    Declara tres nodos: dos simuladores de Turtlesim, cada uno en su propio espacio de nombres (\texttt{turtlesim1} y \texttt{turtlesim2}), y un tercer nodo \texttt{mimic} que suscribe la pose de la primera tortuga y la retransmite como comandos de velocidad hacia la segunda, de modo que \textbf{la segunda tortuga imita los movimientos de la primera}.
+\end{definicion}
+
+\begin{step}[Instalar el archivo de lanzamiento con el paquete]
+Para que \texttt{colcon} copie la carpeta \texttt{launch} al instalar el paquete, edite el archivo \texttt{setup.py} y agregue lo siguiente a la lista \texttt{data\_files}:
+\begin{lstlisting}[language=Python]
+import os
+from glob import glob
+from setuptools import setup
+
+package_name = 'launch_tutorial'
+
+setup(
+    # ... (resto de la configuracion generada automaticamente)
+    data_files=[
+        ('share/ament_index/resource_index/packages',
+            ['resource/' + package_name]),
+        ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'launch'),
+            glob(os.path.join('launch', '*launch.[pxy][yma]*'))),
+    ],
+)
+\end{lstlisting}
+\end{step}
+
+\begin{step}[Compilar y ejecutar el \textit{launch file}]
+\begin{lstlisting}[language=bash]
+cd ~/ros2_ws
+colcon build --packages-select launch_tutorial
+source install/local_setup.bash
+ros2 launch launch_tutorial turtlesim_mimic_launch.py
+\end{lstlisting}
+Salida esperada en la terminal:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    [INFO] [launch]: All log files can be found below /home/usuario/.ros/\\log/... \\{}
+    [INFO] [launch]: Default logging verbosity is set to INFO \\{}
+    [INFO] [turtlesim\_node-1]: process started with pid [12345] \\{}
+    [INFO] [turtlesim\_node-2]: process started with pid [12346] \\{}
+    [INFO] [mimic-3]: process started with pid [12347]
+\end{mdframed}
+Aparecerán \textbf{dos} ventanas de Turtlesim simultáneamente.
+\end{step}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap4/cap04-launch-dos-turtlesim.png}
+    \caption{Dos ventanas de Turtlesim (\texttt{turtlesim1} y \texttt{turtlesim2}) abiertas simultáneamente por un único comando \texttt{ros2 launch}.}
+    \label{fig:cap04-launch-dos-turtlesim}
+\end{figure}
+
+\begin{example}[Comprobar el efecto ``espejo'']
+En una nueva terminal, mueva la primera tortuga manualmente:
+\begin{lstlisting}[language=bash]
+ros2 topic pub /turtlesim1/turtle1/cmd_vel geometry_msgs/msg/Twist "{linear: {x: 2.0}, angular: {z: 1.0}}"
+\end{lstlisting}
+Observará que \textbf{ambas} ventanas mueven su tortuga de forma idéntica, ya que el nodo \texttt{mimic} retransmite la pose de la primera como velocidad de la segunda.
+\end{example}
+
+\begin{step}[Verificar el grafo resultante]
+Ejecute \texttt{rqt\_graph} para visualizar la topología generada por el \textit{launch file}:
+\begin{lstlisting}[language=bash]
+rqt_graph
+\end{lstlisting}
+\end{step}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap4/cap04-launch-rqt-graph.png}
+    \caption{Grafo de \texttt{rqt\_graph} mostrando los tres nodos lanzados (\texttt{/turtlesim1/sim}, \texttt{/turtlesim2/sim} y \texttt{/mimic}) y sus remapeos de tópicos.}
+    \label{fig:cap04-launch-rqt-graph}
+\end{figure}
+
+\begin{definicion}[Ventajas de los archivos de lanzamiento]
+    Un archivo de lanzamiento no solo ahorra terminales: permite \textbf{remapear} nombres de tópicos, establecer \textbf{parámetros} iniciales, definir \textbf{argumentos} configurables desde la línea de comandos, e incluso incluir (\textit{include}) otros archivos de lanzamiento, lo que resulta indispensable para sistemas robóticos complejos como el brazo UR5e del \refURControl{}.
+\end{definicion}
+
+\section{Configuración Dinámica: Parámetros}
+
+Los \textbf{parámetros} son valores de configuración de un nodo (color, umbral, nombre de archivo) que pueden consultarse y modificarse \textbf{sin recompilar ni reiniciar}.
+
+\subsection{Consulta y Modificación de Parámetros en Tiempo de Ejecución}
+
+Con el nodo \texttt{turtlesim} en ejecución (\texttt{ros2 run turtlesim turtlesim\_node}):
+
+\begin{step}[Listar los parámetros de un nodo]
+\begin{lstlisting}[language=bash]
+ros2 param list
+\end{lstlisting}
+Salida esperada:
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    /turtlesim: \\
+    \ \ background\_b \\
+    \ \ background\_g \\
+    \ \ background\_r \\
+    \ \ qos\_overrides./parameter\_events.publisher.depth \\
+    \ \ qos\_overrides./parameter\_events.publisher.durability \\
+    \ \ qos\_overrides./parameter\_events.publisher.history \\
+    \ \ qos\_overrides./parameter\_events.publisher.reliability \\
+    \ \ use\_sim\_time
+\end{mdframed}
+\end{step}
+
+\begin{step}[Consultar el valor de un parámetro]
+\begin{lstlisting}[language=bash]
+ros2 param get /turtlesim background_g
+\end{lstlisting}
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    Integer value is: 86
+\end{mdframed}
+Estos tres parámetros (\texttt{background\_r}, \texttt{background\_g}, \texttt{background\_b}) corresponden al color de fondo del lienzo en formato RGB (0-255), cuyo valor por defecto produce el característico azul de Turtlesim.
+\end{step}
+
+\begin{step}[Modificar un parámetro en caliente]
+\begin{lstlisting}[language=bash]
+ros2 param set /turtlesim background_r 150
+\end{lstlisting}
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    Set parameter successful
+\end{mdframed}
+El fondo de la ventana de Turtlesim cambiará de color \textbf{inmediatamente}, sin reiniciar el nodo.
+\end{step}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Imagenes/cap4/cap04-param-set-background.png}
+    \caption{Ventana de Turtlesim antes y después de ejecutar \texttt{ros2 param set /turtlesim background\_r 150}, mostrando el cambio de tono del fondo.}
+    \label{fig:cap04-param-set-background}
+\end{figure}
+
+\subsection{Uso de Archivos YAML para Configuración de Robots}
+
+Modificar parámetros uno por uno no escala cuando hay que reproducir la misma configuración en distintas ejecuciones; para eso se emplean archivos \textbf{YAML}.
+
+\begin{step}[Volcar la configuración actual a un archivo]
+\begin{lstlisting}[language=bash]
+ros2 param dump /turtlesim > turtlesim.yaml
+\end{lstlisting}
+Esto genera un archivo similar a:
+\begin{lstlisting}
+/turtlesim:
+  ros__parameters:
+    background_b: 255
+    background_g: 86
+    background_r: 150
+    use_sim_time: false
+\end{lstlisting}
+\end{step}
+
+\begin{step}[Cargar una configuración guardada]
+Para restaurar (o aplicar en otro momento) la configuración guardada en el archivo YAML sobre el nodo en ejecución:
+\begin{lstlisting}[language=bash]
+ros2 param load /turtlesim turtlesim.yaml
+\end{lstlisting}
+\begin{mdframed}[backgroundcolor=black, fontcolor=white, topline=false, bottomline=false, leftline=false, rightline=false]
+    \small\ttfamily
+    Set parameter background\_b successful \\
+    Set parameter background\_g successful \\
+    Set parameter background\_r successful \\
+    Set parameter use\_sim\_time successful
+\end{mdframed}
+\end{step}
+
+\begin{step}[Iniciar un nodo directamente con un archivo de parámetros]
+La forma más habitual de trabajar en proyectos reales es \textbf{no} modificar parámetros manualmente, sino indicarlos desde el momento del arranque del nodo mediante el argumento \texttt{--ros-args --params-file}:
+\begin{lstlisting}[language=bash]
+ros2 run turtlesim turtlesim_node --ros-args --params-file turtlesim.yaml
+\end{lstlisting}
+El nodo iniciará ya con el fondo personalizado, sin necesidad de ejecutar \texttt{ros2 param set} después.
+\end{step}
+
+\begin{definicion}[Parámetros dentro de un \textit{launch file}]
+    Los archivos YAML de parámetros también pueden cargarse directamente desde un archivo de lanzamiento, agregando el argumento \texttt{parameters=['ruta/al/archivo.yaml']} al construir el objeto \texttt{Node(...)}. Esta es la técnica que emplearemos en el \refURControl{} para configurar el controlador del brazo UR5e.
+\end{definicion}
+
+\section{Resumen del Anexo}
+\begin{itemize}
+    \item Un \textit{workspace} organiza el código propio en \texttt{src}, y \texttt{colcon build} genera las carpetas \texttt{build}, \texttt{install} y \texttt{log}.
+    \item \texttt{ros2 pkg create} genera la estructura base de un paquete, ya sea en Python (\texttt{ament\_python}) o en C++ (\texttt{ament\_cmake}).
+    \item Los \textbf{archivos de lanzamiento} (\texttt{ros2 launch}) permiten iniciar múltiples nodos, con remapeos y parámetros, desde un único comando.
+    \item Los \textbf{parámetros} permiten configurar nodos en tiempo de ejecución, de forma manual (\texttt{ros2 param set}) o mediante archivos YAML reutilizables.
+\end{itemize}
+
+Con un \textit{workspace} funcional y el manejo de paquetes, archivos de lanzamiento y parámetros, el manual cuenta ya con las piezas necesarias para abordar un sistema robótico real. El \refURControl{} aplica estas herramientas al brazo colaborativo UR5e, protagonista del resto del libro.
